@@ -110,6 +110,9 @@ public partial class MainViewModel : ObservableObject
 
         await RefreshProjectListAsync();
 
+        if (CurrentView is DashboardViewModel dashVm)
+            await dashVm.LoadAsync();
+
         if (CurrentView is ArchivedProjectsViewModel archivedVm)
             await archivedVm.LoadAsync();
     }
