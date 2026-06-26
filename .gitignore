@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+
+# User-specific files
+*.user
+*.suo
+.vs/
+
+# Rider
+.idea/
+
+# NuGet
+*.nupkg
+packages/
+project.lock.json
+
+# SQLite database
+*.db
+*.db-shm
+*.db-wal
+
+# Published output
+publish/
+
+# OS
+Thumbs.db
+.DS_Store
