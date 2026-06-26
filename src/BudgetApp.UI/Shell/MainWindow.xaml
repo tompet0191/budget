@@ -1,0 +1,197 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+        x:Class="BudgetApp.UI.Shell.MainWindow"
+        Title="Budget" Height="720" Width="1100"
+        MinHeight="600" MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        Background="{StaticResource B.Ground}"
+        FontFamily="Segoe UI, Arial">
+
+    <md:DialogHost Identifier="RootDialog" CloseOnClickAway="False">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ── Sidebar ──────────────────────────────────────────── -->
+            <Border Grid.Column="0" Background="{StaticResource B.Sb}">
+                <DockPanel>
+
+                    <!-- Logo -->
+                    <StackPanel DockPanel.Dock="Top" Margin="20 22 20 14">
+                        <TextBlock Text="Budget"
+                                   FontSize="20" FontWeight="Bold"
+                                   Foreground="{StaticResource B.SbActiveT}"/>
+                        <TextBlock Text="Personlig ekonomi"
+                                   FontSize="11"
+                                   Foreground="{StaticResource B.SbText}"
+                                   Margin="0 2 0 0"/>
+                    </StackPanel>
+
+                    <!-- Divider -->
+                    <Rectangle DockPanel.Dock="Top" Height="1"
+                               Fill="{StaticResource B.SbLbl}" Margin="16 0 16 6"/>
+
+                    <!-- Översikt -->
+                    <Button DockPanel.Dock="Top"
+                            Content="Översikt"
+                            Style="{StaticResource SidebarItem}"
+                            Command="{Binding NavigateToDashboardCommand}"/>
+
+                    <!-- Divider -->
+                    <Rectangle DockPanel.Dock="Top" Height="1"
+                               Fill="{StaticResource B.SbLbl}" Margin="16 8 16 0"/>
+
+                    <!-- Tab switcher: Månader | Projekt -->
+                    <Grid DockPanel.Dock="Top" Margin="8 4 8 2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="Månader"
+                                Style="{StaticResource SidebarTab}"
+                                Opacity="{Binding IsMonthsTab, Converter={StaticResource BoolToOpacityConverter}}"
+                                Command="{Binding SetSidebarTabCommand}"
+                                CommandParameter="Months"/>
+                        <Button Grid.Column="1"
+                                Content="Projekt"
+                                Style="{StaticResource SidebarTab}"
+                                Opacity="{Binding IsProjectsTab, Converter={StaticResource BoolToOpacityConverter}}"
+                                Command="{Binding SetSidebarTabCommand}"
+                                CommandParameter="Projects"/>
+                    </Grid>
+
+                    <!-- Monthly project list -->
+                    <ScrollViewer DockPanel.Dock="Top"
+                                  Visibility="{Binding IsMonthsTab, Converter={StaticResource BoolToVisConverter}}"
+                                  VerticalScrollBarVisibility="Auto"
+                                  MaxHeight="400">
+                        <ItemsControl ItemsSource="{Binding MonthlyProjects}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Button Padding="14 0 32 0"
+                                                Style="{StaticResource SidebarItem}"
+                                                Command="{Binding DataContext.NavigateToProjectCommand,
+                                                          RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <md:PackIcon Kind="CheckCircle" Width="12" Height="12"
+                                                             VerticalAlignment="Center" Margin="0 0 5 0"
+                                                             Foreground="{StaticResource B.SbText}"
+                                                             Visibility="{Binding IsCompleted,
+                                                                          Converter={StaticResource BoolToVisConverter}}"/>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Width="26" Height="26"
+                                                Margin="0 0 4 0"
+                                                Foreground="{StaticResource B.SbText}"
+                                                Command="{Binding DataContext.ArchiveProjectCommand,
+                                                          RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="Arkivera projekt">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                    <Setter Property="Opacity" Value="0.3"/>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Opacity" Value="0.9"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <md:PackIcon Kind="TrashCanOutline" Width="14" Height="14"/>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- One-time project list -->
+                    <ScrollViewer DockPanel.Dock="Top"
+                                  Visibility="{Binding IsProjectsTab, Converter={StaticResource BoolToVisConverter}}"
+                                  VerticalScrollBarVisibility="Auto"
+                                  MaxHeight="400">
+                        <ItemsControl ItemsSource="{Binding OneTimeProjects}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Button Padding="14 0 32 0"
+                                                Style="{StaticResource SidebarItem}"
+                                                Command="{Binding DataContext.NavigateToProjectCommand,
+                                                          RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <md:PackIcon Kind="CheckCircle" Width="12" Height="12"
+                                                             VerticalAlignment="Center" Margin="0 0 5 0"
+                                                             Foreground="{StaticResource B.SbText}"
+                                                             Visibility="{Binding IsCompleted,
+                                                                          Converter={StaticResource BoolToVisConverter}}"/>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Width="26" Height="26"
+                                                Margin="0 0 4 0"
+                                                Foreground="{StaticResource B.SbText}"
+                                                Command="{Binding DataContext.ArchiveProjectCommand,
+                                                          RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="Arkivera projekt">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                    <Setter Property="Opacity" Value="0.3"/>
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Opacity" Value="0.9"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <md:PackIcon Kind="TrashCanOutline" Width="14" Height="14"/>
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- New project (bottom-pinned) -->
+                    <Button DockPanel.Dock="Bottom"
+                            Content="+ Nytt projekt"
+                            Style="{StaticResource SidebarItem}"
+                            Margin="8 0 8 12"
+                            Command="{Binding CreateProjectCommand}"/>
+
+                    <!-- Archived projects -->
+                    <Button DockPanel.Dock="Bottom"
+                            Style="{StaticResource SidebarItem}"
+                            Margin="8 0 8 0"
+                            Command="{Binding NavigateToArchivedCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="ArchiveOutline" Width="14" Height="14"
+                                         VerticalAlignment="Center" Margin="0 0 6 0"/>
+                            <TextBlock Text="Arkiverade" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <FrameworkElement/>
+                </DockPanel>
+            </Border>
+
+            <!-- ── Main content ──────────────────────────────────────── -->
+            <Border Grid.Column="1" Background="{StaticResource B.Ground}">
+                <ContentControl Content="{Binding CurrentView}"/>
+            </Border>
+        </Grid>
+    </md:DialogHost>
+</Window>

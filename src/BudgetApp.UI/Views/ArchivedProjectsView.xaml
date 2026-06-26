@@ -1,0 +1,112 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:converters="clr-namespace:BudgetApp.UI.Converters"
+             x:Class="BudgetApp.UI.Views.ArchivedProjectsView"
+             Background="{StaticResource B.Ground}">
+    <UserControl.Resources>
+        <converters:ProjectTypeToLabelConverter x:Key="ProjectTypeConverter"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{StaticResource B.Surface}"
+                BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1"
+                Padding="32 18 32 16">
+            <StackPanel>
+                <TextBlock Text="Arkiverade projekt"
+                           FontSize="20" FontWeight="SemiBold"
+                           Foreground="{StaticResource B.Text}"/>
+                <TextBlock Text="Återställ ett projekt för att ta det i bruk igen, eller ta bort det permanent."
+                           FontSize="12" Foreground="{StaticResource B.Text2}" Margin="0 3 0 0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Loading spinner -->
+        <ProgressBar Grid.Row="1"
+                     Style="{StaticResource MaterialDesignCircularProgressBar}"
+                     IsIndeterminate="True"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Width="36" Height="36"
+                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisConverter}}"/>
+
+        <!-- Empty state -->
+        <StackPanel Grid.Row="1"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{Binding HasNoProjects, Converter={StaticResource BoolToVisConverter}}">
+            <md:PackIcon Kind="ArchiveOutline"
+                         Width="40" Height="40"
+                         HorizontalAlignment="Center"
+                         Foreground="{StaticResource B.Text2}"
+                         Opacity="0.4"/>
+            <TextBlock Text="Inga arkiverade projekt"
+                       FontSize="14" Foreground="{StaticResource B.Text2}"
+                       HorizontalAlignment="Center" Margin="0 10 0 0"/>
+        </StackPanel>
+
+        <!-- Project list -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding IsLoading, Converter={StaticResource InvBoolToVisConverter}}"
+                      Padding="32 24 32 24">
+            <ItemsControl ItemsSource="{Binding Projects}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource B.Surface}"
+                                BorderBrush="{StaticResource B.Border}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Margin="0 0 0 8"
+                                Padding="20 14 16 14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Name + type -->
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource B.Text}"/>
+                                    <TextBlock Text="{Binding Type, Converter={StaticResource ProjectTypeConverter}}"
+                                               FontSize="11" Foreground="{StaticResource B.Text2}" Margin="0 2 0 0"/>
+                                </StackPanel>
+
+                                <!-- Restore -->
+                                <Button Grid.Column="1"
+                                        Content="Återställ"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                                        Foreground="{StaticResource B.Accent}"
+                                        BorderBrush="{StaticResource B.Accent}"
+                                        Command="{Binding DataContext.RestoreProjectCommand,
+                                                  RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Margin="0 0 8 0"
+                                        Padding="14 0" Height="32" FontSize="12"/>
+
+                                <!-- Delete -->
+                                <Button Grid.Column="2"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                                        Foreground="{StaticResource B.Neg}"
+                                        BorderBrush="{StaticResource B.Neg}"
+                                        Command="{Binding DataContext.DeleteProjectCommand,
+                                                  RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Padding="10 0" Height="32" Width="36"
+                                        ToolTip="Ta bort permanent">
+                                    <md:PackIcon Kind="TrashCanOutline" Width="14" Height="14"/>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

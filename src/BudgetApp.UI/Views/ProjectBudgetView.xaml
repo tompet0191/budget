@@ -1,0 +1,731 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:controls="clr-namespace:BudgetApp.UI.Controls"
+             xmlns:behaviors="clr-namespace:BudgetApp.UI.Behaviors"
+             x:Class="BudgetApp.UI.Views.ProjectBudgetView"
+             Background="{StaticResource B.Ground}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{StaticResource B.Surface}"
+                BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1"
+                Padding="32 18 32 16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Project.Name}"
+                               FontSize="20" FontWeight="SemiBold"
+                               Foreground="{StaticResource B.Text}"/>
+                    <TextBlock Text="Projektbudget" FontSize="12"
+                               Foreground="{StaticResource B.Text2}" Margin="0 2 0 0"/>
+                </StackPanel>
+
+                <!-- Mark complete / reopen -->
+                <Button Grid.Column="1"
+                        Command="{Binding ToggleCompletedCommand}"
+                        VerticalAlignment="Center"
+                        Margin="0 0 8 0"
+                        ToolTip="Klicka för att återöppna projektet"
+                        Visibility="{Binding IsProjectCompleted,
+                                     Converter={StaticResource BoolToVisConverter}}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+                            <Setter Property="BorderBrush" Value="{StaticResource B.Accent}"/>
+                            <Setter Property="Foreground"  Value="{StaticResource B.Accent}"/>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <md:PackIcon Kind="CheckCircle" Width="15" Height="15"
+                                     VerticalAlignment="Center" Margin="0 0 6 0"/>
+                        <TextBlock Text="Klar"/>
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="1"
+                        Content="Klarmarkera"
+                        Command="{Binding ToggleCompletedCommand}"
+                        VerticalAlignment="Center"
+                        Margin="0 0 8 0"
+                        ToolTip="Markera projektet som avslutat">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+                            <Setter Property="Foreground"  Value="{StaticResource B.Text2}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource B.Border}"/>
+                        </Style>
+                    </Button.Style>
+                    <Button.Visibility>
+                        <Binding Path="IsProjectCompleted"
+                                 Converter="{StaticResource InvBoolToVisConverter}"/>
+                    </Button.Visibility>
+                </Button>
+
+                <Button Grid.Column="2" Content="Exportera"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Command="{Binding ExportCommand}"
+                        VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Loading -->
+        <ProgressBar Grid.Row="1"
+                     Style="{StaticResource MaterialDesignCircularProgressBar}"
+                     IsIndeterminate="True"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisConverter}}"/>
+
+        <!-- Content -->
+        <ScrollViewer Grid.Row="1" Padding="32 24"
+                      Visibility="{Binding IsLoading, Converter={StaticResource InvBoolToVisConverter}}">
+            <StackPanel>
+
+                <!-- ── KPI card with pie chart ─────────────────────────────── -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}" BorderThickness="1"
+                        CornerRadius="8" Padding="24" Margin="0 0 0 20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 4 KPIs -->
+                        <Grid Grid.Column="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- TOTALBUDGET — with edit toggle -->
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="TOTALBUDGET" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource B.Text2}" Margin="0 0 0 4"/>
+
+                                <!-- Display mode -->
+                                <StackPanel Visibility="{Binding IsEditingCap,
+                                            Converter={StaticResource InvBoolToVisConverter}}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Cap, Converter={StaticResource CurrencyConverter}}"
+                                                   FontSize="18" FontWeight="Bold"
+                                                   Foreground="{StaticResource B.Text}"
+                                                   FontFamily="Cascadia Code, Consolas, Courier New"
+                                                   VerticalAlignment="Center"/>
+                                        <Button Style="{StaticResource MaterialDesignToolButton}"
+                                                Command="{Binding StartEditCapCommand}"
+                                                Width="24" Height="24" Padding="3"
+                                                Margin="4 0 0 0" VerticalAlignment="Center"
+                                                ToolTip="Ändra budget">
+                                            <md:PackIcon Kind="PencilOutline" Width="14" Height="14"
+                                                         Foreground="{StaticResource B.Text2}"/>
+                                        </Button>
+                                    </StackPanel>
+                                    <!-- +X kr badge when budget was increased -->
+                                    <Border CornerRadius="3" Padding="5 2" HorizontalAlignment="Left"
+                                            Margin="0 4 0 0" Background="#EAF3EE"
+                                            Visibility="{Binding HasCapIncrease,
+                                                         Converter={StaticResource BoolToVisConverter}}">
+                                        <TextBlock Text="{Binding CapIncreaseLabel}"
+                                                   FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource B.Accent}"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Edit mode -->
+                                <StackPanel Visibility="{Binding IsEditingCap,
+                                            Converter={StaticResource BoolToVisConverter}}">
+                                    <Grid Width="140">
+                                        <TextBox Style="{StaticResource InputStyle}"
+                                                 Text="{Binding CapEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                 behaviors:AmountInputBehavior.FormatThousands="True"
+                                                 Height="32" FontSize="13"/>
+                                        <TextBlock Text="Nytt belopp"
+                                                   IsHitTestVisible="False"
+                                                   VerticalAlignment="Center" Margin="10 0"
+                                                   FontSize="12" Foreground="{StaticResource B.Text2}"
+                                                   Visibility="{Binding CapEditText,
+                                                                Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0 6 0 0">
+                                        <Button Content="Spara"
+                                                Style="{StaticResource MaterialDesignRaisedButton}"
+                                                Command="{Binding SaveCapCommand}"
+                                                Height="26" FontSize="11" Padding="8 0"
+                                                Margin="0 0 4 0"/>
+                                        <Button Content="Avbryt"
+                                                Style="{StaticResource MaterialDesignFlatButton}"
+                                                Command="{Binding CancelEditCapCommand}"
+                                                Height="26" FontSize="11" Padding="6 0"
+                                                Foreground="{StaticResource B.Text2}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- PLANERAT — red when over-planned -->
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="PLANERAT" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource B.Text2}" Margin="0 0 0 4"/>
+                                <TextBlock Text="{Binding TotalPlanned, Converter={StaticResource CurrencyConverter}}"
+                                           FontSize="18" FontWeight="Bold"
+                                           FontFamily="Cascadia Code, Consolas, Courier New">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource B.Plan}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOverPlanned}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+
+                            <!-- SPENDERAT — red when over-spent -->
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="SPENDERAT" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource B.Text2}" Margin="0 0 0 4"/>
+                                <TextBlock Text="{Binding AmountSpent, Converter={StaticResource CurrencyConverter}}"
+                                           FontSize="18" FontWeight="Bold"
+                                           FontFamily="Cascadia Code, Consolas, Courier New">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource B.Copper}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+
+                            <!-- KVAR -->
+                            <StackPanel Grid.Column="3">
+                                <TextBlock Text="KVAR" FontSize="10" FontWeight="SemiBold"
+                                           Foreground="{StaticResource B.Text2}" Margin="0 0 0 4"/>
+                                <TextBlock Text="{Binding Remaining, Converter={StaticResource CurrencyConverter}}"
+                                           FontSize="18" FontWeight="Bold"
+                                           FontFamily="Cascadia Code, Consolas, Courier New">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource B.Accent}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsOverPlanned}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding RemainingAfterPlannedLabel}"
+                                           FontSize="13" Foreground="{StaticResource B.Plan}"
+                                           Margin="0 3 0 0"
+                                           Visibility="{Binding HasPlanned,
+                                                        Converter={StaticResource BoolToVisConverter}}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Pie / donut chart — click to expand -->
+                        <Border Grid.Column="1"
+                                Cursor="Hand"
+                                Background="Transparent"
+                                Margin="20 0 0 0"
+                                VerticalAlignment="Center"
+                                ToolTip="Klicka för att se fördelning">
+                            <Border.InputBindings>
+                                <MouseBinding MouseAction="LeftClick"
+                                              Command="{Binding OpenChartCommand}"/>
+                            </Border.InputBindings>
+                            <controls:PieChartControl
+                                Width="130" Height="130"
+                                Slices="{Binding ChartSlices}"
+                                CenterLabel="{Binding ChartCenterLabel}"
+                                IsOverBudget="{Binding IsOverBudget}"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- ── Progress bar ────────────────────────────────────────── -->
+                <StackPanel Margin="24 0 24 24">
+                    <Grid Margin="0 0 0 6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Förbrukning"
+                                   FontSize="12" Foreground="{StaticResource B.Text2}"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <TextBlock FontSize="12" Foreground="{StaticResource B.Text2}" Margin="0 0 5 0">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{}{0:P0}">
+                                        <Binding Path="TotalProgressPercentDisplay"/>
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                            <TextBlock FontSize="12">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="({0:P0} spenderat)">
+                                        <Binding Path="ProgressPercentDisplay"/>
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource B.Copper}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 3-layer bar: gray → dark planned → copper spent -->
+                    <Grid Height="8">
+                        <Rectangle RadiusX="4" RadiusY="4" Fill="{StaticResource B.Border}"/>
+                        <!-- Planned layer — dark normally, red when over-planned -->
+                        <Rectangle RadiusX="4" RadiusY="4" HorizontalAlignment="Left">
+                            <Rectangle.Style>
+                                <Style TargetType="Rectangle">
+                                    <Setter Property="Fill" Value="{StaticResource B.Plan}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOverPlanned}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource B.Neg}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Rectangle.Style>
+                            <Rectangle.Width>
+                                <MultiBinding Converter="{StaticResource PercentToWidthConverter}">
+                                    <Binding Path="TotalProgressPercent"/>
+                                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Grid}"/>
+                                </MultiBinding>
+                            </Rectangle.Width>
+                        </Rectangle>
+                        <!-- Spent layer — copper normally, red when over-spent -->
+                        <Rectangle RadiusX="4" RadiusY="4" HorizontalAlignment="Left">
+                            <Rectangle.Style>
+                                <Style TargetType="Rectangle">
+                                    <Setter Property="Fill" Value="{StaticResource B.Copper}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource B.Neg}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Rectangle.Style>
+                            <Rectangle.Width>
+                                <MultiBinding Converter="{StaticResource PercentToWidthConverter}">
+                                    <Binding Path="ProgressPercent"/>
+                                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=Grid}"/>
+                                </MultiBinding>
+                            </Rectangle.Width>
+                        </Rectangle>
+                    </Grid>
+                </StackPanel>
+
+                <!-- ── Item list ───────────────────────────────────────────── -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}" BorderThickness="1"
+                        CornerRadius="8" Margin="0 0 0 8">
+                    <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <!-- Main row -->
+                                    <Border BorderBrush="{StaticResource B.Border}"
+                                            BorderThickness="0 0 0 1"
+                                            Padding="16 10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="100"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="28"/>
+                                                <ColumnDefinition Width="36"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Col 0: Badge (normal) → click opens editor; Spenderat → click reverts -->
+                                            <Button Grid.Column="0"
+                                                    Command="{Binding ToggleBadgeCommand}"
+                                                    VerticalAlignment="Center"
+                                                    Cursor="Hand"
+                                                    Width="80" Height="24"
+                                                    FocusVisualStyle="{x:Null}"
+                                                    Visibility="{Binding IsEditingActual,
+                                                                 Converter={StaticResource InvBoolToVisConverter}}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Badge" CornerRadius="4" Padding="6 3"
+                                                                HorizontalAlignment="Left">
+                                                            <StackPanel Orientation="Horizontal"
+                                                                        HorizontalAlignment="Center">
+                                                                <md:PackIcon x:Name="CheckIcon"
+                                                                             Kind="Check"
+                                                                             Width="11" Height="11"
+                                                                             VerticalAlignment="Center"
+                                                                             Margin="0 0 3 0"
+                                                                             Visibility="Collapsed"/>
+                                                                <TextBlock x:Name="Label"
+                                                                           FontSize="11" FontWeight="SemiBold"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="False">
+                                                                <Setter TargetName="Badge"     Property="Background" Value="#E8F1F8"/>
+                                                                <Setter TargetName="Label"     Property="Text"       Value="Planerad"/>
+                                                                <Setter TargetName="Label"     Property="Foreground" Value="{StaticResource B.Plan}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                                <Setter TargetName="Badge"     Property="Background" Value="#FDF3E7"/>
+                                                                <Setter TargetName="Label"     Property="Text"       Value="Spenderat"/>
+                                                                <Setter TargetName="Label"     Property="Foreground" Value="{StaticResource B.Copper}"/>
+                                                                <Setter TargetName="CheckIcon" Property="Visibility" Value="Visible"/>
+                                                                <Setter TargetName="CheckIcon" Property="Foreground" Value="{StaticResource B.Copper}"/>
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+
+                                            <!-- Col 0: Actual-amount input (edit mode) -->
+                                            <Grid Grid.Column="0" Margin="0 0 6 0"
+                                                  Visibility="{Binding IsEditingActual,
+                                                               Converter={StaticResource BoolToVisConverter}}">
+                                                <TextBox Style="{StaticResource InputStyle}"
+                                                         Text="{Binding ActualEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                         behaviors:AmountInputBehavior.FormatThousands="True"
+                                                         behaviors:FocusBehavior.FocusOnVisible="True"
+                                                         Height="28" FontSize="12">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Return"
+                                                                    Command="{Binding ConfirmActualCommand}"/>
+                                                        <KeyBinding Key="Escape"
+                                                                    Command="{Binding CancelActualCommand}"/>
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                            </Grid>
+
+                                            <!-- Col 1: Color swatch + item name + note preview -->
+                                            <Grid Grid.Column="1" Margin="10 0 0 0"
+                                                  VerticalAlignment="Center">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0"
+                                                        Width="10" Height="10" CornerRadius="2"
+                                                        Background="{Binding SliceBrush}"
+                                                        VerticalAlignment="Center"
+                                                        Margin="0 0 8 0">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SliceBrush}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontSize="14">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                                        <Setter Property="Opacity" Value="0.5"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding NotePreview}"
+                                                               FontSize="11"
+                                                               Foreground="{StaticResource B.Text2}"
+                                                               Opacity="0.8"
+                                                               Margin="0 2 0 0"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding HasNote,
+                                                                            Converter={StaticResource BoolToVisConverter}}"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Col 2: Amount + variance (normal — planned is clickable) -->
+                                            <Border Grid.Column="2"
+                                                    Background="Transparent"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0 0 4 0"
+                                                    Visibility="{Binding IsShowingAmount,
+                                                                 Converter={StaticResource BoolToVisConverter}}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="False">
+                                                                <Setter Property="Cursor" Value="Hand"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <Border.InputBindings>
+                                                    <MouseBinding MouseAction="LeftClick"
+                                                                  Command="{Binding EditPlannedAmountCommand}"/>
+                                                </Border.InputBindings>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding AmountDisplay}"
+                                                               FontSize="13"
+                                                               FontFamily="Cascadia Code, Consolas, Courier New">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Text2}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource B.Copper}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding VarianceLabel}"
+                                                               FontSize="11" Margin="6 0 0 0"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding HasVariance,
+                                                                            Converter={StaticResource BoolToVisConverter}}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding VarianceSaved}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource B.Accent}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- Col 2: Confirm + cancel (actual edit) -->
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding IsEditingActual,
+                                                                     Converter={StaticResource BoolToVisConverter}}">
+                                                <Button Command="{Binding ConfirmActualCommand}"
+                                                        Style="{StaticResource MaterialDesignToolButton}"
+                                                        Width="28" Height="28" Padding="4"
+                                                        ToolTip="Bekräfta belopp">
+                                                    <md:PackIcon Kind="Check" Width="16" Height="16"
+                                                                 Foreground="{StaticResource B.Accent}"/>
+                                                </Button>
+                                                <Button Command="{Binding CancelActualCommand}"
+                                                        Style="{StaticResource MaterialDesignToolButton}"
+                                                        Width="28" Height="28" Padding="4"
+                                                        ToolTip="Avbryt">
+                                                    <md:PackIcon Kind="Close" Width="14" Height="14"
+                                                                 Foreground="{StaticResource B.Text2}"/>
+                                                </Button>
+                                            </StackPanel>
+
+                                            <!-- Col 2: TextBox + confirm/cancel (planned amount edit) -->
+                                            <Grid Grid.Column="2"
+                                                  VerticalAlignment="Center"
+                                                  Visibility="{Binding IsEditingPlanned,
+                                                               Converter={StaticResource BoolToVisConverter}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Style="{StaticResource InputStyle}"
+                                                         Text="{Binding PlannedEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                         behaviors:AmountInputBehavior.FormatThousands="True"
+                                                         Height="28" FontSize="12">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Return" Command="{Binding ConfirmPlannedAmountCommand}"/>
+                                                        <KeyBinding Key="Escape" Command="{Binding CancelPlannedAmountCommand}"/>
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <Button Command="{Binding ConfirmPlannedAmountCommand}"
+                                                            Style="{StaticResource MaterialDesignToolButton}"
+                                                            Width="28" Height="28" Padding="4"
+                                                            ToolTip="Bekräfta">
+                                                        <md:PackIcon Kind="Check" Width="16" Height="16"
+                                                                     Foreground="{StaticResource B.Accent}"/>
+                                                    </Button>
+                                                    <Button Command="{Binding CancelPlannedAmountCommand}"
+                                                            Style="{StaticResource MaterialDesignToolButton}"
+                                                            Width="28" Height="28" Padding="4"
+                                                            ToolTip="Avbryt">
+                                                        <md:PackIcon Kind="Close" Width="14" Height="14"
+                                                                     Foreground="{StaticResource B.Text2}"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <!-- Col 3: Notes icon -->
+                                            <Button Grid.Column="3"
+                                                    Command="{Binding EditNoteCommand}"
+                                                    Width="28" Height="28" Padding="4"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip="Anteckning">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                        <Setter Property="Opacity" Value="0.3"/>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Opacity" Value="1.0"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <md:PackIcon Width="16" Height="16">
+                                                    <md:PackIcon.Style>
+                                                        <Style TargetType="md:PackIcon">
+                                                            <Setter Property="Kind" Value="NoteOutline"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource B.Text2}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasNote}" Value="True">
+                                                                    <Setter Property="Kind" Value="Note"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource B.Accent}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </md:PackIcon.Style>
+                                                </md:PackIcon>
+                                            </Button>
+
+                                            <!-- Col 4: Delete -->
+                                            <Button Grid.Column="4"
+                                                    Command="{Binding DataContext.DeleteItemCommand,
+                                                              RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource MaterialDesignToolButton}"
+                                                    Width="28" Height="28" Padding="4"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip="Ta bort post">
+                                                <md:PackIcon Kind="TrashCanOutline" Width="16" Height="16"
+                                                             Foreground="{StaticResource B.Text2}"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Note editor — expands below the row when active -->
+                                    <Border Padding="16 0 16 10"
+                                            Visibility="{Binding IsEditingNote,
+                                                         Converter={StaticResource BoolToVisConverter}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Grid.Column="0">
+                                                <TextBox Style="{StaticResource InputStyle}"
+                                                         Text="{Binding NoteEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                         Height="32" FontSize="13">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Return" Command="{Binding SaveNoteCommand}"/>
+                                                        <KeyBinding Key="Escape" Command="{Binding CancelNoteCommand}"/>
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                                <TextBlock Text="Skriv en anteckning…"
+                                                           IsHitTestVisible="False"
+                                                           VerticalAlignment="Center" Margin="12 0"
+                                                           FontSize="13"
+                                                           Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                                           Visibility="{Binding NoteEditText,
+                                                                        Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                            </Grid>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                        Margin="6 0 0 0" VerticalAlignment="Center">
+                                                <Button Command="{Binding SaveNoteCommand}"
+                                                        Style="{StaticResource MaterialDesignToolButton}"
+                                                        Width="28" Height="28" Padding="4"
+                                                        ToolTip="Spara">
+                                                    <md:PackIcon Kind="Check" Width="16" Height="16"
+                                                                 Foreground="{StaticResource B.Accent}"/>
+                                                </Button>
+                                                <Button Command="{Binding CancelNoteCommand}"
+                                                        Style="{StaticResource MaterialDesignToolButton}"
+                                                        Width="28" Height="28" Padding="4"
+                                                        ToolTip="Avbryt">
+                                                    <md:PackIcon Kind="Close" Width="14" Height="14"
+                                                                 Foreground="{StaticResource B.Text2}"/>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <!-- ── Add new item ────────────────────────────────────────── -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}" BorderThickness="1"
+                        CornerRadius="8" Padding="16 12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="160"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0" Margin="0 0 8 0">
+                            <TextBox Style="{StaticResource InputStyle}"
+                                     Text="{Binding NewItemName, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Return" Command="{Binding AddItemCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <TextBlock Text="Post namn…" IsHitTestVisible="False"
+                                       VerticalAlignment="Center" Margin="12 0" FontSize="14"
+                                       Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                       Visibility="{Binding NewItemName,
+                                                    Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                        </Grid>
+
+                        <Grid Grid.Column="1" Margin="0 0 8 0">
+                            <TextBox Style="{StaticResource InputStyle}"
+                                     Text="{Binding NewItemAmountText, UpdateSourceTrigger=PropertyChanged}"
+                                     behaviors:AmountInputBehavior.FormatThousands="True">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Return" Command="{Binding AddItemCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <TextBlock Text="Belopp (kr)" IsHitTestVisible="False"
+                                       VerticalAlignment="Center" Margin="12 0" FontSize="14"
+                                       Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                       Visibility="{Binding NewItemAmountText,
+                                                    Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                        </Grid>
+
+                        <Button Grid.Column="2"
+                                Content="Lägg till"
+                                Style="{StaticResource MaterialDesignRaisedButton}"
+                                Command="{Binding AddItemCommand}"
+                                Height="40"/>
+                    </Grid>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
