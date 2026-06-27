@@ -41,6 +41,7 @@
             <converters:PercentToWidthConverter x:Key="PercentToWidthConverter"/>
             <converters:BoolToOpacityConverter x:Key="BoolToOpacityConverter"/>
             <converters:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVisConverter"/>
+            <converters:HexColorToBrushConverter x:Key="HexToBrushConverter"/>
 
             <!-- ── Plain input style (bypasses MD foreground overrides) ── -->
             <Style x:Key="InputStyle" TargetType="TextBox">
@@ -140,6 +141,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:ArchivedProjectsViewModel}">
                 <views:ArchivedProjectsView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:RecurringItemsViewModel}">
+                <views:RecurringItemsView/>
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

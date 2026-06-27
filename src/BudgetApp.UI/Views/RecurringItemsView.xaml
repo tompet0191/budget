@@ -1,0 +1,1026 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:behaviors="clr-namespace:BudgetApp.UI.Behaviors"
+             x:Class="BudgetApp.UI.Views.RecurringItemsView"
+             Background="{StaticResource B.Ground}">
+    <UserControl.Resources>
+        <!-- Badge button: styled to look like the pill badge but fires on MouseUp -->
+        <Style x:Key="BadgeButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#EEF2EE"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="3" Padding="7 3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Row template for income rows (no category picker) -->
+        <DataTemplate x:Key="IncomeRowTemplate">
+            <Border Background="Transparent" BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#FAFAF8"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid MinHeight="44">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="36"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Name: display -->
+                    <Border Grid.Column="0" Cursor="Hand" VerticalAlignment="Center"
+                            Margin="20 0 12 0"
+                            Visibility="{Binding IsShowingName, Converter={StaticResource BoolToVisConverter}}">
+                        <Border.InputBindings>
+                            <MouseBinding Gesture="LeftClick" Command="{Binding EditNameCommand}"/>
+                        </Border.InputBindings>
+                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                   Foreground="{StaticResource B.Text}"
+                                   ToolTip="Klicka för att byta namn"/>
+                    </Border>
+
+                    <!-- Name: edit mode -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                                Margin="12 4 4 4"
+                                Visibility="{Binding IsEditingName, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBox Text="{Binding NameEditText, UpdateSourceTrigger=PropertyChanged}"
+                                 MinWidth="120" Height="32" FontSize="13"
+                                 Style="{StaticResource InputStyle}"
+                                 behaviors:FocusBehavior.FocusOnVisible="True">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ConfirmNameCommand}"/>
+                                <KeyBinding Key="Escape" Command="{Binding CancelNameCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Width="28" Height="28" Margin="4 0 0 0"
+                                Command="{Binding ConfirmNameCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Accent}">
+                            <md:PackIcon Kind="Check" Width="16" Height="16"/>
+                        </Button>
+                        <Button Width="28" Height="28"
+                                Command="{Binding CancelNameCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Text2}">
+                            <md:PackIcon Kind="Close" Width="14" Height="14"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Amount: normal display -->
+                    <Border Grid.Column="1" Cursor="Hand" VerticalAlignment="Center"
+                            Margin="0 0 8 0"
+                            Visibility="{Binding IsShowingAmount, Converter={StaticResource BoolToVisConverter}}">
+                        <Border.InputBindings>
+                            <MouseBinding Gesture="LeftClick" Command="{Binding EditAmountCommand}"/>
+                        </Border.InputBindings>
+                        <TextBlock Text="{Binding AmountLabel}"
+                                   FontFamily="Cascadia Code, Consolas, Courier New"
+                                   FontSize="13" Foreground="{StaticResource B.Text}"
+                                   ToolTip="Klicka för att ändra belopp"/>
+                    </Border>
+
+                    <!-- Amount: edit mode -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                Margin="0 4 8 4"
+                                Visibility="{Binding IsEditingAmount, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBox Text="{Binding AmountEditText, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="90" Height="32" FontSize="13"
+                                 FontFamily="Cascadia Code, Consolas, Courier New"
+                                 Style="{StaticResource InputStyle}"
+                                 behaviors:FocusBehavior.FocusOnVisible="True">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ConfirmAmountCommand}"/>
+                                <KeyBinding Key="Escape" Command="{Binding CancelAmountCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Width="28" Height="28" Margin="4 0 0 0"
+                                Command="{Binding ConfirmAmountCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Accent}">
+                            <md:PackIcon Kind="Check" Width="16" Height="16"/>
+                        </Button>
+                        <Button Width="28" Height="28"
+                                Command="{Binding CancelAmountCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Text2}">
+                            <md:PackIcon Kind="Close" Width="14" Height="14"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Frequency: badge + popup -->
+                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0 0 6 0">
+                        <Button Style="{StaticResource BadgeButtonStyle}"
+                                Command="{Binding EditFrequencyCommand}"
+                                ToolTip="Klicka för att ändra frekvens">
+                            <TextBlock Text="{Binding FrequencyLabel}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsEditingFrequency, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="170" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <ItemsControl ItemsSource="{Binding FrequencyOptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Label}"
+                                                    Command="{Binding DataContext.SetFrequencyCommand,
+                                                              RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="12 7" FontSize="13">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                        <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- Start date: badge + popup -->
+                    <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0 0 6 0">
+                        <Button Style="{StaticResource BadgeButtonStyle}"
+                                Command="{Binding EditStartDateCommand}"
+                                ToolTip="Klicka för att ändra startmånad">
+                            <TextBlock Text="{Binding StartDateLabel}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsEditingStartDate, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="130" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding MonthYearOptions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Label}"
+                                                        Command="{Binding DataContext.SetStartDateCommand,
+                                                                  RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="12 7" FontSize="13">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                            <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                            <Setter Property="Background" Value="Transparent"/>
+                                                            <Setter Property="BorderThickness" Value="0"/>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- End date: badge + popup -->
+                    <Grid Grid.Column="4" VerticalAlignment="Center" Margin="0 0 6 0">
+                        <Button Style="{StaticResource BadgeButtonStyle}"
+                                Command="{Binding EditEndDateCommand}"
+                                ToolTip="Klicka för att ange slutmånad">
+                            <TextBlock Text="{Binding EndDateLabel}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsEditingEndDate, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="140" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <StackPanel>
+                                    <Button Content="Inget slutdatum"
+                                            Command="{Binding ClearEndDateCommand}"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="12 7" FontSize="13">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                <Setter Property="Foreground" Value="{StaticResource B.Text2}"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="BorderThickness" Value="0"/>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Separator Margin="8 2" Background="{StaticResource B.Border}"/>
+                                    <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding MonthYearOptions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding Label}"
+                                                            Command="{Binding DataContext.SetEndDateCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Padding="12 7" FontSize="13">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                                <Setter Property="Background" Value="Transparent"/>
+                                                                <Setter Property="BorderThickness" Value="0"/>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- Delete -->
+                    <Button Grid.Column="5" Width="28" Height="28"
+                            Command="{Binding DeleteCommand}"
+                            VerticalAlignment="Center">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                <Setter Property="Foreground" Value="{StaticResource B.Border}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <md:PackIcon Kind="TrashCanOutline" Width="15" Height="15"/>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Row template for expense rows (with category picker) -->
+        <DataTemplate x:Key="ExpenseRowTemplate">
+            <Border Background="Transparent" BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#FAFAF8"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid MinHeight="44">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="36"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Name: display -->
+                    <Border Grid.Column="0" Cursor="Hand" VerticalAlignment="Center"
+                            Margin="20 0 12 0"
+                            Visibility="{Binding IsShowingName, Converter={StaticResource BoolToVisConverter}}">
+                        <Border.InputBindings>
+                            <MouseBinding Gesture="LeftClick" Command="{Binding EditNameCommand}"/>
+                        </Border.InputBindings>
+                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                   Foreground="{StaticResource B.Text}"
+                                   ToolTip="Klicka för att byta namn"/>
+                    </Border>
+
+                    <!-- Name: edit mode -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                                Margin="12 4 4 4"
+                                Visibility="{Binding IsEditingName, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBox Text="{Binding NameEditText, UpdateSourceTrigger=PropertyChanged}"
+                                 MinWidth="120" Height="32" FontSize="13"
+                                 Style="{StaticResource InputStyle}"
+                                 behaviors:FocusBehavior.FocusOnVisible="True">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ConfirmNameCommand}"/>
+                                <KeyBinding Key="Escape" Command="{Binding CancelNameCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Width="28" Height="28" Margin="4 0 0 0"
+                                Command="{Binding ConfirmNameCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Accent}">
+                            <md:PackIcon Kind="Check" Width="16" Height="16"/>
+                        </Button>
+                        <Button Width="28" Height="28"
+                                Command="{Binding CancelNameCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Text2}">
+                            <md:PackIcon Kind="Close" Width="14" Height="14"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Amount: normal display -->
+                    <Border Grid.Column="1" Cursor="Hand" VerticalAlignment="Center"
+                            Margin="0 0 8 0"
+                            Visibility="{Binding IsShowingAmount, Converter={StaticResource BoolToVisConverter}}">
+                        <Border.InputBindings>
+                            <MouseBinding Gesture="LeftClick" Command="{Binding EditAmountCommand}"/>
+                        </Border.InputBindings>
+                        <TextBlock Text="{Binding AmountLabel}"
+                                   FontFamily="Cascadia Code, Consolas, Courier New"
+                                   FontSize="13" Foreground="{StaticResource B.Text}"
+                                   ToolTip="Klicka för att ändra belopp"/>
+                    </Border>
+
+                    <!-- Amount: edit mode -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                Margin="0 4 8 4"
+                                Visibility="{Binding IsEditingAmount, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBox Text="{Binding AmountEditText, UpdateSourceTrigger=PropertyChanged}"
+                                 Width="90" Height="32" FontSize="13"
+                                 FontFamily="Cascadia Code, Consolas, Courier New"
+                                 Style="{StaticResource InputStyle}"
+                                 behaviors:FocusBehavior.FocusOnVisible="True">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding ConfirmAmountCommand}"/>
+                                <KeyBinding Key="Escape" Command="{Binding CancelAmountCommand}"/>
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Width="28" Height="28" Margin="4 0 0 0"
+                                Command="{Binding ConfirmAmountCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Accent}">
+                            <md:PackIcon Kind="Check" Width="16" Height="16"/>
+                        </Button>
+                        <Button Width="28" Height="28"
+                                Command="{Binding CancelAmountCommand}"
+                                Style="{StaticResource MaterialDesignToolButton}"
+                                Foreground="{StaticResource B.Text2}">
+                            <md:PackIcon Kind="Close" Width="14" Height="14"/>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Frequency: badge + popup -->
+                    <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0 0 6 0">
+                        <Button Style="{StaticResource BadgeButtonStyle}"
+                                Command="{Binding EditFrequencyCommand}"
+                                ToolTip="Klicka för att ändra frekvens">
+                            <TextBlock Text="{Binding FrequencyLabel}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsEditingFrequency, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="170" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <ItemsControl ItemsSource="{Binding FrequencyOptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Label}"
+                                                    Command="{Binding DataContext.SetFrequencyCommand,
+                                                              RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="12 7" FontSize="13">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                        <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- Start date: badge + popup -->
+                    <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0 0 6 0">
+                        <Button Style="{StaticResource BadgeButtonStyle}"
+                                Command="{Binding EditStartDateCommand}"
+                                ToolTip="Klicka för att ändra startmånad">
+                            <TextBlock Text="{Binding StartDateLabel}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsEditingStartDate, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="130" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding MonthYearOptions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Label}"
+                                                        Command="{Binding DataContext.SetStartDateCommand,
+                                                                  RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="12 7" FontSize="13">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                            <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                            <Setter Property="Background" Value="Transparent"/>
+                                                            <Setter Property="BorderThickness" Value="0"/>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- End date: badge + popup -->
+                    <Grid Grid.Column="4" VerticalAlignment="Center" Margin="0 0 6 0">
+                        <Button Style="{StaticResource BadgeButtonStyle}"
+                                Command="{Binding EditEndDateCommand}"
+                                ToolTip="Klicka för att ange slutmånad">
+                            <TextBlock Text="{Binding EndDateLabel}" FontSize="11" FontWeight="Medium"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsEditingEndDate, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom" AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="140" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <StackPanel>
+                                    <Button Content="Inget slutdatum"
+                                            Command="{Binding ClearEndDateCommand}"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="12 7" FontSize="13">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                <Setter Property="Foreground" Value="{StaticResource B.Text2}"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="BorderThickness" Value="0"/>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Separator Margin="8 2" Background="{StaticResource B.Border}"/>
+                                    <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding MonthYearOptions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="{Binding Label}"
+                                                            Command="{Binding DataContext.SetEndDateCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            HorizontalContentAlignment="Left"
+                                                            Padding="12 7" FontSize="13">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                                <Setter Property="Background" Value="Transparent"/>
+                                                                <Setter Property="BorderThickness" Value="0"/>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- Category icon + popup -->
+                    <Grid Grid.Column="5" VerticalAlignment="Center" Margin="0 0 4 0">
+                        <Button Width="28" Height="28"
+                                Command="{Binding ToggleCategoryPickerCommand}"
+                                ToolTip="Välj kategori">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                    <Setter Property="Foreground" Value="{Binding CategoryIconBrush}"/>
+                                </Style>
+                            </Button.Style>
+                            <md:PackIcon x:Name="SettingsTagIcon" Kind="TagOutline" Width="15" Height="15"/>
+                        </Button>
+                        <Popup IsOpen="{Binding IsCategoryPickerOpen, Mode=TwoWay}"
+                               StaysOpen="False" Placement="Bottom"
+                               AllowsTransparency="True">
+                            <Border Background="{StaticResource B.Surface}"
+                                    BorderBrush="{StaticResource B.Border}"
+                                    BorderThickness="1" CornerRadius="6"
+                                    MinWidth="150" Padding="0 4"
+                                    Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                <ItemsControl ItemsSource="{Binding AvailableCategoriesForPicker}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Name}"
+                                                    Command="{Binding DataContext.SetCategoryCommand,
+                                                              RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="12 7"
+                                                    FontSize="13">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                        <Setter Property="Foreground" Value="{StaticResource B.Text}"/>
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                    </Grid>
+
+                    <!-- Delete -->
+                    <Button Grid.Column="6" Width="28" Height="28"
+                            Command="{Binding DeleteCommand}"
+                            VerticalAlignment="Center">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                <Setter Property="Foreground" Value="{StaticResource B.Border}"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <md:PackIcon Kind="TrashCanOutline" Width="15" Height="15"/>
+                    </Button>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasSelectedCategory}" Value="True">
+                    <Setter TargetName="SettingsTagIcon" Property="Kind" Value="Tag"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{StaticResource B.Surface}"
+                BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1"
+                Padding="32 20 32 18">
+            <StackPanel>
+                <TextBlock Text="Inställningar"
+                           FontSize="22" FontWeight="SemiBold"
+                           Foreground="{StaticResource B.Text}"/>
+                <TextBlock Text="Kategorier, återkommande inkomster och utgifter"
+                           FontSize="13" Foreground="{StaticResource B.Text2}"
+                           Margin="0 2 0 0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Loading -->
+        <ProgressBar Grid.Row="1"
+                     Style="{StaticResource MaterialDesignCircularProgressBar}"
+                     IsIndeterminate="True"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisConverter}}"/>
+
+        <!-- Content -->
+        <ScrollViewer Grid.Row="1" Padding="32 24"
+                      Visibility="{Binding IsLoading, Converter={StaticResource InvBoolToVisConverter}}">
+            <StackPanel MaxWidth="860">
+
+                <!-- ── KATEGORIER ─────────────────────────────────── -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8"
+                        Margin="0 0 0 20">
+                    <StackPanel>
+                        <Border Padding="20 14" BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1">
+                            <TextBlock Text="KATEGORIER"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource B.Text2}"/>
+                        </Border>
+
+                        <!-- Category rows -->
+                        <ItemsControl ItemsSource="{Binding Categories}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent"
+                                            BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Background" Value="#FAFAF8"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid MinHeight="42">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="36"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Color swatch circle -->
+                                            <Ellipse Grid.Column="0" Width="14" Height="14"
+                                                     Fill="{Binding ColorSwatch}"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                            <!-- Name display -->
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Name}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0 0 12 0"
+                                                       FontSize="13"
+                                                       Foreground="{StaticResource B.Text}"
+                                                       Visibility="{Binding IsShowingName, Converter={StaticResource BoolToVisConverter}}"/>
+
+                                            <!-- Name edit -->
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                        VerticalAlignment="Center" Margin="0 4 8 4"
+                                                        Visibility="{Binding IsEditingName, Converter={StaticResource BoolToVisConverter}}">
+                                                <TextBox Text="{Binding NameEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="200" Height="32" FontSize="13"
+                                                         Style="{StaticResource InputStyle}"
+                                                         behaviors:FocusBehavior.FocusOnVisible="True">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Return" Command="{Binding ConfirmNameCommand}"/>
+                                                        <KeyBinding Key="Escape" Command="{Binding CancelNameCommand}"/>
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                                <Button Width="28" Height="28" Margin="4 0 0 0"
+                                                        Command="{Binding ConfirmNameCommand}"
+                                                        Style="{StaticResource MaterialDesignToolButton}"
+                                                        Foreground="{StaticResource B.Accent}">
+                                                    <md:PackIcon Kind="Check" Width="16" Height="16"/>
+                                                </Button>
+                                                <Button Width="28" Height="28"
+                                                        Command="{Binding CancelNameCommand}"
+                                                        Style="{StaticResource MaterialDesignToolButton}"
+                                                        Foreground="{StaticResource B.Text2}">
+                                                    <md:PackIcon Kind="Close" Width="14" Height="14"/>
+                                                </Button>
+                                            </StackPanel>
+
+                                            <!-- Paintbrush: color picker -->
+                                            <Grid Grid.Column="2" VerticalAlignment="Center" Margin="0 0 2 0"
+                                                  Visibility="{Binding IsShowingName, Converter={StaticResource BoolToVisConverter}}">
+                                                <Button Width="28" Height="28"
+                                                        Command="{Binding ToggleColorPickerCommand}"
+                                                        ToolTip="Välj färg">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                            <Setter Property="Foreground" Value="{StaticResource B.Border}"/>
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource B.Text2}"/>
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <md:PackIcon Kind="PaletteOutline" Width="14" Height="14"/>
+                                                </Button>
+                                                <Popup IsOpen="{Binding IsColorPickerOpen, Mode=TwoWay}"
+                                                       StaysOpen="False" Placement="Bottom"
+                                                       AllowsTransparency="True">
+                                                    <Border Background="{StaticResource B.Surface}"
+                                                            BorderBrush="{StaticResource B.Border}"
+                                                            BorderThickness="1" CornerRadius="8"
+                                                            Padding="8"
+                                                            Effect="{StaticResource MaterialDesignShadowDepth1}">
+                                                        <ItemsControl ItemsSource="{Binding PaletteColors}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <UniformGrid Columns="5"/>
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Width="36" Height="36" Padding="0"
+                                                                            Command="{Binding DataContext.SetColorCommand,
+                                                                                      RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                            CommandParameter="{Binding}"
+                                                                            ToolTip="{Binding}">
+                                                                        <Button.Style>
+                                                                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+                                                                                <Setter Property="Background" Value="Transparent"/>
+                                                                                <Setter Property="BorderThickness" Value="0"/>
+                                                                                <Setter Property="Padding" Value="0"/>
+                                                                            </Style>
+                                                                        </Button.Style>
+                                                                        <Ellipse Width="22" Height="22"
+                                                                                 Fill="{Binding ., Converter={StaticResource HexToBrushConverter}}"/>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+
+                                            <!-- Edit name -->
+                                            <Button Grid.Column="3" Width="28" Height="28"
+                                                    Command="{Binding EditNameCommand}"
+                                                    VerticalAlignment="Center" Margin="0 0 4 0"
+                                                    Visibility="{Binding IsShowingName, Converter={StaticResource BoolToVisConverter}}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                        <Setter Property="Foreground" Value="{StaticResource B.Border}"/>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Text2}"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <md:PackIcon Kind="PencilOutline" Width="14" Height="14"/>
+                                            </Button>
+
+                                            <!-- Delete -->
+                                            <Button Grid.Column="4" Width="28" Height="28"
+                                                    Command="{Binding DeleteCommand}"
+                                                    VerticalAlignment="Center">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                        <Setter Property="Foreground" Value="{StaticResource B.Border}"/>
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                                            </Trigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <md:PackIcon Kind="TrashCanOutline" Width="15" Height="15"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Empty state -->
+                        <TextBlock Text="Inga kategorier ännu — lägg till nedan"
+                                   FontSize="13" Foreground="{StaticResource B.Text2}"
+                                   Margin="20 14" HorizontalAlignment="Center"
+                                   Visibility="{Binding Categories.Count,
+                                                Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+
+                        <!-- Add category row -->
+                        <Border Padding="16 10" Background="#FAFAF8"
+                                BorderBrush="{StaticResource B.Border}" BorderThickness="0 1 0 0"
+                                CornerRadius="0 0 8 8">
+                            <StackPanel Orientation="Horizontal">
+                                <Grid Width="260" Margin="0 0 8 0">
+                                    <TextBox Style="{StaticResource InputStyle}"
+                                             Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding AddCategoryCommand}"/>
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Text="Ny kategori (t.ex. Mat, Nöje)" IsHitTestVisible="False"
+                                               VerticalAlignment="Center" Margin="12 0" FontSize="13"
+                                               Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                               Visibility="{Binding NewCategoryName,
+                                                            Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                </Grid>
+                                <Button Content="Lägg till" Height="40"
+                                        Command="{Binding AddCategoryCommand}"
+                                        Style="{StaticResource MaterialDesignRaisedButton}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Inkomster ──────────────────────────────────── -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8"
+                        Margin="0 0 0 20">
+
+                    <StackPanel>
+                        <Border Padding="20 14" BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1">
+                            <Grid>
+                                <TextBlock Text="ÅTERKOMMANDE INKOMSTER"
+                                           FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{StaticResource B.Accent}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="Belopp / Frekvens"
+                                           HorizontalAlignment="Right"
+                                           FontSize="11" Foreground="{StaticResource B.Text2}"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Income rows -->
+                        <ItemsControl ItemsSource="{Binding IncomeItems}"
+                                      ItemTemplate="{StaticResource IncomeRowTemplate}"/>
+
+                        <!-- Empty state -->
+                        <TextBlock Text="Inga inkomster ännu — lägg till nedan"
+                                   FontSize="13" Foreground="{StaticResource B.Text2}"
+                                   Margin="20 14" HorizontalAlignment="Center"
+                                   Visibility="{Binding IncomeItems.Count,
+                                                Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+
+                        <!-- Add income row -->
+                        <Border Padding="16 12" Background="#FAFAF8"
+                                BorderBrush="{StaticResource B.Border}" BorderThickness="0 1 0 0"
+                                CornerRadius="0 0 8 8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Grid.Column="0" Margin="0 0 8 0">
+                                    <TextBox Style="{StaticResource InputStyle}"
+                                             Text="{Binding NewIncomeName, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding AddIncomeCommand}"/>
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Text="Namn (t.ex. Lön)" IsHitTestVisible="False"
+                                               VerticalAlignment="Center" Margin="12 0" FontSize="13"
+                                               Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                               Visibility="{Binding NewIncomeName,
+                                                            Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                </Grid>
+
+                                <Grid Grid.Column="1" Margin="0 0 8 0">
+                                    <TextBox Style="{StaticResource InputStyle}"
+                                             Text="{Binding NewIncomeAmountText, UpdateSourceTrigger=PropertyChanged}"
+                                             behaviors:AmountInputBehavior.FormatThousands="True">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding AddIncomeCommand}"/>
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Text="Belopp (kr)" IsHitTestVisible="False"
+                                               VerticalAlignment="Center" Margin="12 0" FontSize="13"
+                                               Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                               Visibility="{Binding NewIncomeAmountText,
+                                                            Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                </Grid>
+
+                                <ComboBox Grid.Column="2"
+                                          ItemsSource="{Binding FrequencyOptions}"
+                                          SelectedItem="{Binding NewIncomeFrequency}"
+                                          DisplayMemberPath="Label"
+                                          Style="{StaticResource MaterialDesignComboBox}"
+                                          Margin="0 0 8 0" FontSize="13"/>
+
+                                <ComboBox Grid.Column="3"
+                                          md:HintAssist.Hint="Startmånad"
+                                          ItemsSource="{Binding MonthYearOptions}"
+                                          SelectedItem="{Binding NewIncomeStartMonth}"
+                                          DisplayMemberPath="Label"
+                                          Style="{StaticResource MaterialDesignComboBox}"
+                                          Margin="0 0 8 0" FontSize="13"/>
+
+                                <Button Grid.Column="4" Content="Lägg till" Height="40"
+                                        Command="{Binding AddIncomeCommand}"
+                                        Style="{StaticResource MaterialDesignRaisedButton}"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Utgifter ───────────────────────────────────── -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8">
+
+                    <StackPanel>
+                        <Border Padding="20 14" BorderBrush="{StaticResource B.Border}" BorderThickness="0 0 0 1">
+                            <Grid>
+                                <TextBlock Text="ÅTERKOMMANDE UTGIFTER"
+                                           FontSize="12" FontWeight="SemiBold"
+                                           Foreground="{StaticResource B.Copper}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="Belopp / Frekvens / Start / Kategori"
+                                           HorizontalAlignment="Right"
+                                           FontSize="11" Foreground="{StaticResource B.Text2}"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Expense rows -->
+                        <ItemsControl ItemsSource="{Binding ExpenseItems}"
+                                      ItemTemplate="{StaticResource ExpenseRowTemplate}"/>
+
+                        <!-- Empty state -->
+                        <TextBlock Text="Inga utgifter ännu — lägg till nedan"
+                                   FontSize="13" Foreground="{StaticResource B.Text2}"
+                                   Margin="20 14" HorizontalAlignment="Center"
+                                   Visibility="{Binding ExpenseItems.Count,
+                                                Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+
+                        <!-- Add expense row -->
+                        <Border Padding="16 12" Background="#FAFAF8"
+                                BorderBrush="{StaticResource B.Border}" BorderThickness="0 1 0 0"
+                                CornerRadius="0 0 8 8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Grid.Column="0" Margin="0 0 8 0">
+                                    <TextBox Style="{StaticResource InputStyle}"
+                                             Text="{Binding NewExpenseName, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding AddExpenseCommand}"/>
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Text="Namn (t.ex. Hyra)" IsHitTestVisible="False"
+                                               VerticalAlignment="Center" Margin="12 0" FontSize="13"
+                                               Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                               Visibility="{Binding NewExpenseName,
+                                                            Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                </Grid>
+
+                                <Grid Grid.Column="1" Margin="0 0 8 0">
+                                    <TextBox Style="{StaticResource InputStyle}"
+                                             Text="{Binding NewExpenseAmountText, UpdateSourceTrigger=PropertyChanged}"
+                                             behaviors:AmountInputBehavior.FormatThousands="True">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Return" Command="{Binding AddExpenseCommand}"/>
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <TextBlock Text="Belopp (kr)" IsHitTestVisible="False"
+                                               VerticalAlignment="Center" Margin="12 0" FontSize="13"
+                                               Foreground="{StaticResource B.Text2}" Opacity="0.65"
+                                               Visibility="{Binding NewExpenseAmountText,
+                                                            Converter={StaticResource NullOrEmptyToVisConverter}}"/>
+                                </Grid>
+
+                                <ComboBox Grid.Column="2"
+                                          ItemsSource="{Binding FrequencyOptions}"
+                                          SelectedItem="{Binding NewExpenseFrequency}"
+                                          DisplayMemberPath="Label"
+                                          Style="{StaticResource MaterialDesignComboBox}"
+                                          Margin="0 0 8 0" FontSize="13"/>
+
+                                <ComboBox Grid.Column="3"
+                                          md:HintAssist.Hint="Startmånad"
+                                          ItemsSource="{Binding MonthYearOptions}"
+                                          SelectedItem="{Binding NewExpenseStartMonth}"
+                                          DisplayMemberPath="Label"
+                                          Style="{StaticResource MaterialDesignComboBox}"
+                                          Margin="0 0 8 0" FontSize="13"/>
+
+                                <Button Grid.Column="4" Content="Lägg till" Height="40"
+                                        Command="{Binding AddExpenseCommand}"
+                                        Style="{StaticResource MaterialDesignRaisedButton}"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

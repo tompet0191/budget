@@ -65,55 +65,74 @@
                                 CommandParameter="Projects"/>
                     </Grid>
 
-                    <!-- Monthly project list -->
-                    <ScrollViewer DockPanel.Dock="Top"
-                                  Visibility="{Binding IsMonthsTab, Converter={StaticResource BoolToVisConverter}}"
-                                  VerticalScrollBarVisibility="Auto"
-                                  MaxHeight="400">
-                        <ItemsControl ItemsSource="{Binding MonthlyProjects}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Button Padding="14 0 32 0"
-                                                Style="{StaticResource SidebarItem}"
-                                                Command="{Binding DataContext.NavigateToProjectCommand,
-                                                          RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <md:PackIcon Kind="CheckCircle" Width="12" Height="12"
-                                                             VerticalAlignment="Center" Margin="0 0 5 0"
-                                                             Foreground="{StaticResource B.SbText}"
-                                                             Visibility="{Binding IsCompleted,
-                                                                          Converter={StaticResource BoolToVisConverter}}"/>
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <Button HorizontalAlignment="Right"
-                                                VerticalAlignment="Center"
-                                                Width="26" Height="26"
-                                                Margin="0 0 4 0"
-                                                Foreground="{StaticResource B.SbText}"
-                                                Command="{Binding DataContext.ArchiveProjectCommand,
-                                                          RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}"
-                                                ToolTip="Arkivera projekt">
-                                            <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
-                                                    <Setter Property="Opacity" Value="0.3"/>
-                                                    <Style.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="Opacity" Value="0.9"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                            <md:PackIcon Kind="TrashCanOutline" Width="14" Height="14"/>
-                                        </Button>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    <!-- Recent months list (Månader tab) -->
+                    <ItemsControl DockPanel.Dock="Top"
+                                  ItemsSource="{Binding RecentMonths}"
+                                  Visibility="{Binding IsMonthsTab, Converter={StaticResource BoolToVisConverter}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Button Style="{StaticResource SidebarItem}"
+                                            Command="{Binding DataContext.NavigateToMonthCommand,
+                                                      RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.Resources>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SidebarItem}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource B.SbHover}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                        <Setter Property="Opacity" Value="0.75"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Resources>
+                                        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"
+                                                   FontWeight="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=FontWeight}"/>
+                                    </Button>
+                                    <!-- Unpin button overlay (only visible for pinned future months) -->
+                                    <Button HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Margin="0 0 6 0" Width="20" Height="20"
+                                            Command="{Binding DataContext.RemovePinnedMonthCommand,
+                                                      RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="Ta bort från listan"
+                                            Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisConverter}}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignToolButton}">
+                                                <Setter Property="Foreground" Value="{StaticResource B.SbLbl}"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource B.SbHover}"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <md:PackIcon Kind="BookmarkRemoveOutline" Width="12" Height="12"/>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Divider before Inställningar -->
+                    <Rectangle DockPanel.Dock="Top" Height="1"
+                               Fill="{StaticResource B.SbLbl}" Margin="16 4 16 0"
+                               Visibility="{Binding IsMonthsTab, Converter={StaticResource BoolToVisConverter}}"/>
+
+                    <!-- Inställningar (months tab) -->
+                    <Button DockPanel.Dock="Top"
+                            Style="{StaticResource SidebarItem}"
+                            Visibility="{Binding IsMonthsTab, Converter={StaticResource BoolToVisConverter}}"
+                            Command="{Binding NavigateToRecurringCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="CogOutline" Width="13" Height="13"
+                                         VerticalAlignment="Center" Margin="0 0 6 0"/>
+                            <TextBlock Text="Inställningar" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
 
                     <!-- One-time project list -->
                     <ScrollViewer DockPanel.Dock="Top"

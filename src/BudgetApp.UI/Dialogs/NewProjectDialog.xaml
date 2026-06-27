@@ -3,7 +3,7 @@
              xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:behaviors="clr-namespace:BudgetApp.UI.Behaviors"
              x:Class="BudgetApp.UI.Dialogs.NewProjectDialog"
-             Width="420" Background="{StaticResource B.Surface}">
+             Width="400" Background="{StaticResource B.Surface}">
     <StackPanel Margin="28 24">
 
         <TextBlock Text="Nytt projekt"
@@ -15,22 +15,21 @@
                  md:HintAssist.Hint="Projektnamn"
                  Style="{StaticResource MaterialDesignOutlinedTextBox}"
                  Text="{Binding ProjectName, UpdateSourceTrigger=PropertyChanged}"
-                 Margin="0 0 0 16"/>
+                 Margin="0 0 0 16">
+            <TextBox.InputBindings>
+                <KeyBinding Key="Return" Command="{Binding CreateCommand}"/>
+            </TextBox.InputBindings>
+        </TextBox>
 
-        <ComboBox md:HintAssist.Hint="Typ"
-                  Style="{StaticResource MaterialDesignOutlinedComboBox}"
-                  SelectedIndex="{Binding SelectedTypeIndex}"
-                  Margin="0 0 0 16">
-            <ComboBoxItem Content="Månadsbudget"/>
-            <ComboBoxItem Content="Projektbudget"/>
-        </ComboBox>
-
-        <TextBox md:HintAssist.Hint="Totalbudget"
+        <TextBox md:HintAssist.Hint="Totalbudget (valfritt)"
                  Style="{StaticResource MaterialDesignOutlinedTextBox}"
                  Text="{Binding CapText, UpdateSourceTrigger=PropertyChanged}"
                  behaviors:AmountInputBehavior.FormatThousands="True"
-                 Visibility="{Binding IsOneTime, Converter={StaticResource BoolToVisConverter}}"
-                 Margin="0 0 0 16"/>
+                 Margin="0 0 0 16">
+            <TextBox.InputBindings>
+                <KeyBinding Key="Return" Command="{Binding CreateCommand}"/>
+            </TextBox.InputBindings>
+        </TextBox>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0 8 0 0">
             <Button Content="Avbryt"

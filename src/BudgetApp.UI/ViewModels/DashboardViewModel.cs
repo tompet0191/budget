@@ -2,31 +2,44 @@ using BudgetApp.Core.Interfaces;
 using BudgetApp.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace BudgetApp.UI.ViewModels;
 
 public partial class DashboardViewModel : ObservableObject
 {
     private readonly IProjectRepository _projectRepo;
-    private readonly ITransactionRepository _transactionRepo;
-    private readonly ICategoryRepository _categoryRepo;
     private readonly IBudgetItemRepository _itemRepo;
+    private readonly IRecurringItemRepository _recurringRepo;
+    private readonly IMonthlyActualRepository _actualsRepo;
+    private readonly IMonthlyEntryRepository _entryRepo;
+    private static readonly CultureInfo Swedish = new("sv-SE");
 
     [ObservableProperty] private ObservableCollection<ProjectSummaryViewModel> _topProjects = [];
-    [ObservableProperty] private ObservableCollection<ProjectSummaryViewModel> _monthlyProjects = [];
     [ObservableProperty] private bool _isLoading;
 
-    public bool HasNoProjects => TopProjects.Count == 0 && MonthlyProjects.Count == 0 && !IsLoading;
-    public bool HasTopProjects => TopProjects.Count > 0;
-    public bool HasMonthlyProjects => MonthlyProjects.Count > 0;
+    // Current month summary
+    [ObservableProperty] private decimal _currentMonthIncome;
+    [ObservableProperty] private decimal _currentMonthExpenses;
+    [ObservableProperty] private decimal _currentMonthBalance;
+    [ObservableProperty] private bool _hasMonthlyData;
 
-    public DashboardViewModel(IProjectRepository projectRepo, ITransactionRepository transactionRepo,
-        ICategoryRepository categoryRepo, IBudgetItemRepository itemRepo)
+    public string CurrentMonthLabel =>
+        new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).ToString("MMMM yyyy", Swedish);
+
+    public bool HasNoProjects => TopProjects.Count == 0 && !HasMonthlyData && !IsLoading;
+    public bool HasTopProjects => TopProjects.Count > 0;
+    public bool IsBalancePositive => CurrentMonthBalance >= 0;
+
+    public DashboardViewModel(IProjectRepository projectRepo, IBudgetItemRepository itemRepo,
+        IRecurringItemRepository recurringRepo, IMonthlyActualRepository actualsRepo,
+        IMonthlyEntryRepository entryRepo)
     {
         _projectRepo = projectRepo;
-        _transactionRepo = transactionRepo;
-        _categoryRepo = categoryRepo;
         _itemRepo = itemRepo;
+        _recurringRepo = recurringRepo;
+        _actualsRepo = actualsRepo;
+        _entryRepo = entryRepo;
     }
 
     public async Task LoadAsync()
@@ -34,40 +47,27 @@ public partial class DashboardViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var all = await _projectRepo.GetAllAsync();
             var now = DateTime.Now;
             TopProjects.Clear();
-            MonthlyProjects.Clear();
 
+            // ── One-time projects ────────────────────────────────────
+            var all = await _projectRepo.GetAllAsync();
             var oneTimeSummaries = new List<ProjectSummaryViewModel>();
 
-            foreach (var project in all.Where(p => !p.IsArchived))
+            foreach (var project in all.Where(p => !p.IsArchived && p.Type == ProjectType.OneTime))
             {
-                var summary = new ProjectSummaryViewModel { Project = project };
-
-                if (project.Type == ProjectType.Monthly)
+                var items = await _itemRepo.GetByProjectAsync(project.Id);
+                var summary = new ProjectSummaryViewModel
                 {
-                    var categories = await _categoryRepo.GetByProjectAsync(project.Id, now.Month, now.Year);
-                    var transactions = await _transactionRepo.GetByProjectAsync(project.Id, now.Month, now.Year);
-
-                    summary.BudgetTotal = categories.Where(c => c.Kind == CategoryKind.Income).Sum(c => c.BudgetedAmount);
-                    summary.AmountSpent = transactions.Where(t => t.Kind == CategoryKind.Expense).Sum(t => t.Amount);
-                    summary.TotalPlanned = 0;
-                    summary.PeriodLabel = now.ToString("MMMM yyyy", new System.Globalization.CultureInfo("sv-SE"));
-                    MonthlyProjects.Add(summary);
-                }
-                else
-                {
-                    var items = await _itemRepo.GetByProjectAsync(project.Id);
-                    summary.BudgetTotal = project.TotalCapAmount ?? 0;
-                    summary.AmountSpent = items.Where(i => i.IsCompleted).Sum(i => i.ActualAmount ?? i.PlannedAmount);
-                    summary.TotalPlanned = items.Where(i => !i.IsCompleted).Sum(i => i.PlannedAmount);
-                    summary.PeriodLabel = project.StartDate?.ToString("yyyy") ?? "";
-                    oneTimeSummaries.Add(summary);
-                }
+                    Project = project,
+                    BudgetTotal = project.TotalCapAmount ?? 0,
+                    AmountSpent = items.Where(i => i.IsCompleted).Sum(i => i.ActualAmount ?? i.PlannedAmount),
+                    TotalPlanned = items.Where(i => !i.IsCompleted).Sum(i => i.PlannedAmount),
+                    PeriodLabel = project.StartDate?.ToString("yyyy") ?? "",
+                };
+                oneTimeSummaries.Add(summary);
             }
 
-            // Active projects first, fill remaining slots (up to 10) with completed
             var active = oneTimeSummaries.Where(s => !s.Project.IsCompleted).ToList();
             var completed = oneTimeSummaries.Where(s => s.Project.IsCompleted).ToList();
             var top = active.Take(10).ToList();
@@ -76,6 +76,29 @@ public partial class DashboardViewModel : ObservableObject
 
             foreach (var s in top)
                 TopProjects.Add(s);
+
+            // ── Current month summary from recurring tables ──────────
+            var allRecurring = await _recurringRepo.GetAllAsync();
+            var actuals = await _actualsRepo.GetByMonthAsync(now.Year, now.Month);
+            var entries = await _entryRepo.GetByMonthAsync(now.Year, now.Month);
+
+            var actualsMap = actuals.ToDictionary(a => a.RecurringItemId, a => a.Amount);
+
+            var monthlyIncome = allRecurring
+                .Where(r => r.Kind == CategoryKind.Income && r.AppliesTo(now.Year, now.Month))
+                .Sum(r => actualsMap.TryGetValue(r.Id, out var amt) ? amt : r.DefaultAmount);
+
+            var monthlyExpenses = allRecurring
+                .Where(r => r.Kind == CategoryKind.Expense && r.AppliesTo(now.Year, now.Month))
+                .Sum(r => actualsMap.TryGetValue(r.Id, out var amt) ? amt : r.DefaultAmount);
+
+            var oneTimeIncome = entries.Where(e => e.Kind == CategoryKind.Income).Sum(e => e.Amount);
+            var oneTimeExpenses = entries.Where(e => e.Kind == CategoryKind.Expense).Sum(e => e.Amount);
+
+            CurrentMonthIncome = monthlyIncome + oneTimeIncome;
+            CurrentMonthExpenses = monthlyExpenses + oneTimeExpenses;
+            CurrentMonthBalance = CurrentMonthIncome - CurrentMonthExpenses;
+            HasMonthlyData = allRecurring.Any(r => r.AppliesTo(now.Year, now.Month)) || entries.Count > 0;
         }
         finally
         {
@@ -90,7 +113,8 @@ public partial class DashboardViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(HasNoProjects));
         OnPropertyChanged(nameof(HasTopProjects));
-        OnPropertyChanged(nameof(HasMonthlyProjects));
+        OnPropertyChanged(nameof(IsBalancePositive));
+        OnPropertyChanged(nameof(CurrentMonthLabel));
     }
 }
 
@@ -104,10 +128,10 @@ public partial class ProjectSummaryViewModel : ObservableObject
     [ObservableProperty] private decimal _totalPlanned;
 
     public bool IsCompleted => Project?.IsCompleted ?? false;
+    public string Name => Project?.Name ?? "";
     public decimal Remaining => BudgetTotal - AmountSpent;
     public bool IsOverBudget => AmountSpent > BudgetTotal && BudgetTotal > 0;
     public bool IsOverPlanned => BudgetTotal > 0 && AmountSpent + TotalPlanned > BudgetTotal;
     public double ProgressPercent => BudgetTotal > 0 ? Math.Min(1.0, (double)(AmountSpent / BudgetTotal)) : 0;
     public double TotalProgressPercent => BudgetTotal > 0 ? Math.Min(1.0, (double)((AmountSpent + TotalPlanned) / BudgetTotal)) : 0;
-    public string TypeLabel => Project.Type == ProjectType.Monthly ? "Månadsbudget" : "Projektbudget";
 }

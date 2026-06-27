@@ -211,23 +211,86 @@
                            Margin="8 4 8 0"
                            Visibility="{Binding HasTopProjects, Converter={StaticResource InvBoolToVisConverter}}"/>
 
-                <!-- Section: Månadsbudgetar -->
-                <TextBlock Text="Månadsbudgetar"
+                <!-- Section: Denna månad -->
+                <TextBlock Text="Denna månad"
                            FontSize="13" FontWeight="SemiBold"
                            Foreground="{StaticResource B.Text2}"
                            Margin="8 28 8 12"/>
-                <ItemsControl ItemsSource="{Binding MonthlyProjects}"
-                              ItemTemplate="{StaticResource ProjectCardTemplate}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-                <TextBlock Text="Inga månadsbudgetar ännu"
+
+                <!-- Current month summary card -->
+                <Border Background="{StaticResource B.Surface}"
+                        BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8"
+                        Margin="8" Padding="20" Width="280"
+                        HorizontalAlignment="Left" Cursor="Hand"
+                        Visibility="{Binding HasMonthlyData, Converter={StaticResource BoolToVisConverter}}">
+                    <Border.InputBindings>
+                        <MouseBinding Gesture="LeftClick"
+                                      Command="{Binding DataContext.NavigateToCurrentMonthCommand,
+                                                RelativeSource={RelativeSource AncestorType=Window}}"/>
+                    </Border.InputBindings>
+                    <Border.Effect>
+                        <DropShadowEffect Color="#00000010" BlurRadius="8" ShadowDepth="2" Opacity="0.15"/>
+                    </Border.Effect>
+                    <StackPanel>
+                        <Border CornerRadius="3" Padding="6 2" HorizontalAlignment="Left"
+                                Background="#EAF3EE" Margin="0 0 0 10">
+                            <TextBlock Text="Månadsbudget" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource B.Accent}"/>
+                        </Border>
+                        <TextBlock Text="{Binding CurrentMonthLabel}"
+                                   FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{StaticResource B.Text}"
+                                   Margin="0 0 0 16"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Inkomster" FontSize="11" Foreground="{StaticResource B.Text2}"/>
+                                <TextBlock Text="{Binding CurrentMonthIncome, Converter={StaticResource CurrencyConverter}}"
+                                           FontSize="13" FontWeight="Medium"
+                                           Foreground="{StaticResource B.Accent}"
+                                           FontFamily="Cascadia Code, Consolas, Courier New"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                <TextBlock Text="Utgifter" FontSize="11"
+                                           Foreground="{StaticResource B.Text2}"
+                                           HorizontalAlignment="Right"/>
+                                <TextBlock Text="{Binding CurrentMonthExpenses, Converter={StaticResource CurrencyConverter}}"
+                                           FontSize="13" FontWeight="Medium"
+                                           HorizontalAlignment="Right"
+                                           Foreground="{StaticResource B.Copper}"
+                                           FontFamily="Cascadia Code, Consolas, Courier New"/>
+                            </StackPanel>
+                        </Grid>
+                        <Rectangle Height="1" Fill="{StaticResource B.Border}" Margin="0 12 0 12"/>
+                        <Grid>
+                            <TextBlock Text="Kvar" FontSize="11" Foreground="{StaticResource B.Text2}"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding CurrentMonthBalance, Converter={StaticResource CurrencyConverter}}"
+                                       FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                       FontFamily="Cascadia Code, Consolas, Courier New">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource B.Accent}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBalancePositive}" Value="False">
+                                                <Setter Property="Foreground" Value="{StaticResource B.Neg}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Lägg till återkommande poster via Återkommande i sidomenyn"
                            FontSize="13" Foreground="{StaticResource B.Text2}"
                            Margin="8 4 8 0"
-                           Visibility="{Binding HasMonthlyProjects, Converter={StaticResource InvBoolToVisConverter}}"/>
+                           Visibility="{Binding HasMonthlyData, Converter={StaticResource InvBoolToVisConverter}}"/>
 
             </StackPanel>
         </ScrollViewer>

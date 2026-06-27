@@ -9,6 +9,11 @@ public class AppDbContext : DbContext
     public DbSet<BudgetCategory> Categories => Set<BudgetCategory>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<BudgetItem> BudgetItems => Set<BudgetItem>();
+    public DbSet<RecurringItem> RecurringItems => Set<RecurringItem>();
+    public DbSet<MonthlyActual> MonthlyActuals => Set<MonthlyActual>();
+    public DbSet<MonthlyEntry> MonthlyEntries => Set<MonthlyEntry>();
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+    public DbSet<MonthlySkip> MonthlySkips => Set<MonthlySkip>();
 
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
@@ -35,5 +40,21 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<BudgetProject>()
             .HasMany(p => p.BudgetItems).WithOne(i => i.Project)
             .HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RecurringItem>()
+            .HasMany(r => r.Actuals).WithOne(a => a.RecurringItem)
+            .HasForeignKey(a => a.RecurringItemId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<RecurringItem>()
+            .HasMany(r => r.Skips).WithOne(s => s.RecurringItem)
+            .HasForeignKey(s => s.RecurringItemId).OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ExpenseCategory>()
+            .HasMany(c => c.RecurringItems).WithOne(r => r.Category)
+            .HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ExpenseCategory>()
+            .HasMany(c => c.MonthlyEntries).WithOne(e => e.Category)
+            .HasForeignKey(e => e.CategoryId).OnDelete(DeleteBehavior.SetNull);
     }
 }

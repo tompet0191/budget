@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using MaterialDesignThemes.Wpf;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace BudgetApp.UI.Shell;
 
@@ -17,13 +18,15 @@ public partial class MainViewModel : ObservableObject
     private readonly IServiceProvider _services;
     private readonly IProjectRepository _projectRepo;
     private IServiceScope? _viewScope;
+    private static readonly CultureInfo Swedish = new("sv-SE");
 
     [ObservableProperty] private ObservableObject? _currentView;
-    [ObservableProperty] private ObservableCollection<BudgetProject> _monthlyProjects = [];
+    [ObservableProperty] private ObservableCollection<MonthLinkViewModel> _recentMonths = [];
     [ObservableProperty] private ObservableCollection<BudgetProject> _oneTimeProjects = [];
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsMonthsTab), nameof(IsProjectsTab))]
     private SidebarTab _activeSidebarTab = SidebarTab.Months;
     [ObservableProperty] private BudgetProject? _selectedProject;
+    [ObservableProperty] private MonthLinkViewModel? _selectedMonth;
 
     public bool IsMonthsTab => ActiveSidebarTab == SidebarTab.Months;
     public bool IsProjectsTab => ActiveSidebarTab == SidebarTab.Projects;
@@ -36,23 +39,66 @@ public partial class MainViewModel : ObservableObject
 
     public async Task InitializeAsync()
     {
+        BuildRecentMonths();
         await RefreshProjectListAsync();
         NavigateToDashboard();
+    }
+
+    private void BuildRecentMonths()
+    {
+        RecentMonths.Clear();
+        var now = DateTime.Now;
+        var start = new DateTime(2026, 5, 1);
+        var dt = new DateTime(now.Year, now.Month, 1);
+        while (dt >= start)
+        {
+            RecentMonths.Add(new MonthLinkViewModel
+            {
+                Year = dt.Year,
+                Month = dt.Month,
+                Label = Swedish.TextInfo.ToTitleCase(dt.ToString("MMMM yyyy", Swedish)),
+                IsCurrent = dt.Year == now.Year && dt.Month == now.Month,
+            });
+            dt = dt.AddMonths(-1);
+        }
+        SelectedMonth = RecentMonths.FirstOrDefault(m => m.IsCurrent) ?? RecentMonths[0];
+    }
+
+    private void AddPinnedMonthInList(int year, int month)
+    {
+        if (RecentMonths.Any(r => r.Year == year && r.Month == month)) return;
+        var label = Swedish.TextInfo.ToTitleCase(
+            new DateTime(year, month, 1).ToString("MMMM yyyy", Swedish));
+        var link = new MonthLinkViewModel { Year = year, Month = month, Label = label, IsPinned = true };
+        // Insert newest-first
+        int at = 0;
+        while (at < RecentMonths.Count)
+        {
+            var r = RecentMonths[at];
+            if (r.Year < year || (r.Year == year && r.Month < month)) break;
+            at++;
+        }
+        RecentMonths.Insert(at, link);
+        SelectedMonth = link;
+    }
+
+    [RelayCommand]
+    private void RemovePinnedMonth(MonthLinkViewModel link)
+    {
+        RecentMonths.Remove(link);
+        if (SelectedMonth == link)
+            SelectedMonth = RecentMonths.FirstOrDefault(m => m.IsCurrent);
+        if (CurrentView is MonthlyBudgetViewModel vm
+            && vm.SelectedYear == link.Year && vm.SelectedMonth == link.Month)
+            vm.IsPinned = false;
     }
 
     public async Task RefreshProjectListAsync()
     {
         var projects = await _projectRepo.GetAllAsync();
-        MonthlyProjects.Clear();
         OneTimeProjects.Clear();
-
-        foreach (var p in projects)
-        {
-            if (p.Type == ProjectType.Monthly)
-                MonthlyProjects.Add(p);
-            else
-                OneTimeProjects.Add(p);
-        }
+        foreach (var p in projects.Where(p => p.Type == ProjectType.OneTime))
+            OneTimeProjects.Add(p);
     }
 
     [RelayCommand]
@@ -63,29 +109,67 @@ public partial class MainViewModel : ObservableObject
         _ = vm.LoadAsync();
         CurrentView = vm;
         SelectedProject = null;
+        SelectedMonth = null;
+    }
+
+    [RelayCommand]
+    private void NavigateToMonth(MonthLinkViewModel link)
+    {
+        SelectedMonth = link;
+        SelectedProject = null;
+        var scope = NewScope();
+        var vm = scope.ServiceProvider.GetRequiredService<MonthlyBudgetViewModel>();
+        vm.SetMonth(link.Year, link.Month);
+        vm.IsPinned = link.IsPinned;
+        vm.GetIsPinned = (y, m) => RecentMonths.Any(r => r.Year == y && r.Month == m && r.IsPinned);
+        vm.OnMonthNavigated = (y, m) =>
+            SelectedMonth = RecentMonths.FirstOrDefault(r => r.Year == y && r.Month == m);
+        vm.OnPinChanged = (y, m, pinned) =>
+        {
+            if (pinned) AddPinnedMonthInList(y, m);
+            else
+            {
+                var existing = RecentMonths.FirstOrDefault(r => r.Year == y && r.Month == m);
+                if (existing is not null) RecentMonths.Remove(existing);
+            }
+        };
+        _ = vm.LoadAsync();
+        CurrentView = vm;
     }
 
     [RelayCommand]
     private void NavigateToProject(BudgetProject project)
     {
         SelectedProject = project;
+        SelectedMonth = null;
         var scope = NewScope();
+        var vm = scope.ServiceProvider.GetRequiredService<ProjectBudgetViewModel>();
+        vm.SetProject(project);
+        vm.OnProjectStatusChanged = RefreshProjectListAsync;
+        _ = vm.LoadAsync();
+        CurrentView = vm;
+    }
 
-        if (project.Type == ProjectType.Monthly)
-        {
-            var vm = scope.ServiceProvider.GetRequiredService<MonthlyBudgetViewModel>();
-            vm.SetProject(project);
-            _ = vm.LoadAsync();
-            CurrentView = vm;
-        }
-        else
-        {
-            var vm = scope.ServiceProvider.GetRequiredService<ProjectBudgetViewModel>();
-            vm.SetProject(project);
-            vm.OnProjectStatusChanged = RefreshProjectListAsync;
-            _ = vm.LoadAsync();
-            CurrentView = vm;
-        }
+    [RelayCommand]
+    private void NavigateToCurrentMonth()
+    {
+        var now = DateTime.Now;
+        var link = RecentMonths.FirstOrDefault(m => m.Year == now.Year && m.Month == now.Month)
+                   ?? new MonthLinkViewModel { Year = now.Year, Month = now.Month,
+                       Label = Swedish.TextInfo.ToTitleCase(now.ToString("MMMM yyyy", Swedish)),
+                       IsCurrent = true };
+        NavigateToMonth(link);
+    }
+
+    [RelayCommand]
+    private void NavigateToRecurring()
+    {
+        var scope = NewScope();
+        var vm = scope.ServiceProvider.GetRequiredService<RecurringItemsViewModel>();
+        _ = vm.LoadAsync();
+        CurrentView = vm;
+        SelectedProject = null;
+        SelectedMonth = null;
     }
 
     [RelayCommand]
@@ -97,6 +181,7 @@ public partial class MainViewModel : ObservableObject
         _ = vm.LoadAsync();
         CurrentView = vm;
         SelectedProject = null;
+        SelectedMonth = null;
     }
 
     [RelayCommand]
