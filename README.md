@@ -17,7 +17,7 @@ Built with WPF (.NET 10) and SQLite using Claude Code
 ## Installation
 
 1. Install the [.NET 10 Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if you don't have it already
-2. Download `saldo-v1.0.0-win-x64.zip` from the [latest release](https://github.com/tompet0191/budget/releases/latest)
+2. Download the zip file from the [latest release](https://github.com/tompet0191/budget/releases/latest)
 3. Extract the zip and run `BudgetApp.UI.exe`
 
 The database is created automatically on first run at `%APPDATA%\BudgetApp\budget.db`.
