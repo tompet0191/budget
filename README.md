@@ -1,8 +1,8 @@
-# Saldo
+# Budget
 
 Personal finance app for tracking monthly budgets with recurring income and expenses.
 
-Built with WPF (.NET 10) and SQLite.
+Built with WPF (.NET 10) and SQLite using Claude Code
 
 ## Features
 
