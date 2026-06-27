@@ -14,17 +14,20 @@ Built with WPF (.NET 10) and SQLite using Claude Code
 - **Categories** — assign colors and icons to expense categories; see a pie chart breakdown per month
 - **Project budgets** — separate one-off project budgets alongside the monthly view
 
-## Requirements
+## Installation
 
-- Windows 10/11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+1. Install the [.NET 10 Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if you don't have it already
+2. Download `saldo-v1.0.0-win-x64.zip` from the [latest release](https://github.com/tompet0191/budget/releases/latest)
+3. Extract the zip and run `BudgetApp.UI.exe`
 
-## Getting started
+The database is created automatically on first run at `%APPDATA%\BudgetApp\budget.db`.
+
+## Building from source
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```bash
-git clone https://github.com/your-username/saldo.git
-cd saldo
+git clone https://github.com/tompet0191/budget.git
+cd budget
 dotnet run --project src/BudgetApp.UI
 ```
-
-The SQLite database is created automatically on first run at `%APPDATA%\BudgetApp\budget.db`.
